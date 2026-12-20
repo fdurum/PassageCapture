@@ -59,6 +59,9 @@ final class AppState {
             return
         }
         image = cg
+        // A new photo is usually a different page, maybe of a different book: start the fields empty.
+        book = ""
+        page = ""
         originalImage = OCREngine.loadImage(from: data, maxPixelSize: 4096)
         flattenedImage = nil
         imageName = name

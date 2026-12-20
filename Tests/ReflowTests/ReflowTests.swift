@@ -144,6 +144,48 @@ final class ReflowTests: XCTestCase {
         XCTAssertEqual(result.lineIDsInOrder, [0, 1, 2])
     }
 
+    // MARK: - Spanish dialogue (from a photo of "Delito", p. 187)
+
+    func testDialogueDashAfterASentenceStartsAParagraph() {
+        let result = Reflow.reflow(column([
+            line(0, "\u{2014}\u{00BF}Cree que su hermana acceder\u{00ED}a a denunciar a esa mujer?", x: 140, y: 100, width: 860),
+            line(1, "\u{2014}\u{00BF}A la matrona?", x: 140, y: 150, width: 280),
+            line(2, "\u{2014}S\u{00ED}. Ser\u{00ED}a maravilloso que interpusiera una denuncia contra", x: 140, y: 200, width: 860),
+            line(3, "ella, nos ayudar\u{00ED}a mucho en el caso.", x: 100, y: 250, width: 600),
+        ]))
+        XCTAssertEqual(paragraphs(result.text), [
+            "\u{2014}\u{00BF}Cree que su hermana acceder\u{00ED}a a denunciar a esa mujer?",
+            "\u{2014}\u{00BF}A la matrona?",
+            "\u{2014}S\u{00ED}. Ser\u{00ED}a maravilloso que interpusiera una denuncia contra ella, nos ayudar\u{00ED}a mucho en el caso.",
+        ])
+    }
+
+    func testDashInsideASentenceDoesNotBreak() {
+        // "—promete Santi—" continues the sentence on the line before, which doesn't end a sentence.
+        let result = Reflow.reflow(column([
+            line(0, "\u{2014}Lo intentar\u{00E9} y luego ya veremos lo que pasa con todo esto", x: 140, y: 100, width: 860),
+            line(1, "\u{2014}promete Santi\u{2014}. Ha estado a punto de matarla.", x: 100, y: 150, width: 900),
+        ]))
+        XCTAssertEqual(paragraphs(result.text).count, 1)
+    }
+
+    func testHyphenReadForADialogueDash() {
+        XCTAssertTrue(Reflow.opensWithDialogueDash("-S\u{00ED}. Ser\u{00ED}a maravilloso"))
+        XCTAssertTrue(Reflow.opensWithDialogueDash("-\u{00BF}A la matrona?"))
+        XCTAssertFalse(Reflow.opensWithDialogueDash("-tience in his voice"))
+        XCTAssertFalse(Reflow.opensWithDialogueDash("Santi necesita pensar"))
+    }
+
+    func testShortLastLineWithLooseBoxIsNotANewParagraph() {
+        // Vision often returns a single word with a taller box than the lines above it.
+        let result = Reflow.reflow(column([
+            line(0, "Santi necesita pensar r\u{00E1}pido. No puede dejar que se vayan, no,", x: 100, y: 100, width: 900),
+            line(1, "todav\u{00ED}a.", x: 100, y: 142, width: 120, height: 62, quad: false),
+            line(2, "\u{2014}Acomp\u{00E1}\u{00F1}enme cinco minutos a por un caf\u{00E9}, venga, les invi-", x: 140, y: 200, width: 860),
+        ]))
+        XCTAssertEqual(paragraphs(result.text).first, "Santi necesita pensar r\u{00E1}pido. No puede dejar que se vayan, no, todav\u{00ED}a.")
+    }
+
     // MARK: - Helpers
 
     private func reflowMainColumn(of lines: [OCRLine]) throws -> ReflowResult {

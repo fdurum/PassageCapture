@@ -40,9 +40,10 @@ enum OCREngine {
         let request = VNRecognizeTextRequest()
         request.recognitionLevel = .accurate
         request.usesLanguageCorrection = languageCorrection
-        // Naming the language is faster than automatic detection. Add others here if you read in them.
-        request.recognitionLanguages = ["en-US"]
-        request.automaticallyDetectsLanguage = false
+        // Let Vision work out the language, so that Spanish dialogue dashes (—), ¿, ¡ and accents are read
+        // with the right character set. The list is a hint, most likely first; add others you read in.
+        request.recognitionLanguages = ["en-US", "es-ES"]
+        request.automaticallyDetectsLanguage = true
         request.progressHandler = { _, fraction, _ in progress?(fraction) }
         let handler = VNImageRequestHandler(cgImage: image, orientation: .up, options: [:])
         try handler.perform([request])
