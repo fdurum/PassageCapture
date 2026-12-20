@@ -35,6 +35,11 @@ final class AppState {
     // Selection and editing
     var selectedText = ""
     var selectedLineIDs: Set<Int> = []
+    /// A selection the photo asks the text pane to make, after a swipe across the lines.
+    /// The version is bumped on every request so the text view knows to apply it.
+    var requestedSelection: NSRange?
+    var selectionRequestVersion = 0
+    private var swipeEnd: SwipeSelection.Spot?
     var textWasEdited = false
 
     // Highlights
@@ -156,6 +161,27 @@ final class AppState {
         selectedLineIDs = Set(result.lineRanges.compactMap { id, r in
             NSIntersectionRange(r, range).length > 0 ? id : nil
         })
+    }
+
+    // MARK: Swipe to highlight
+
+    /// Called as the user drags across the photo (points in photo pixels). Selects the passage from the
+    /// word where the drag started to the word under the pointer now, like a highlighter.
+    func swipeChanged(from start: CGPoint, to current: CGPoint) {
+        guard !textWasEdited else { return }
+        let pageIDs = columnLineIDs
+        let pageLines = lines.filter { pageIDs.contains($0.id) }
+        guard let a = SwipeSelection.spot(at: start, in: pageLines) else { return }
+        // Between lines (or past the text) keep the last line the pointer was on.
+        if let b = SwipeSelection.spot(at: current, in: pageLines) { swipeEnd = b }
+        guard let b = swipeEnd, let range = SwipeSelection.range(from: a, to: b, in: result) else { return }
+        guard range != requestedSelection else { return }
+        requestedSelection = range
+        selectionRequestVersion += 1
+    }
+
+    func swipeEnded() {
+        swipeEnd = nil
     }
 
     func textEdited() {

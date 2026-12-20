@@ -12,7 +12,7 @@ let package = Package(
             path: "PassageCapture",
             exclude: ["AppState.swift", "ContentView.swift", "ContinuityCameraImport.swift", "HighlightsPanel.swift",
                       "OCREngine.swift", "OCREngine+Dewarp.swift", "PageImageView.swift", "PassageCaptureApp.swift", "ReflowTextView.swift"],
-            sources: ["Models.swift", "Reflow.swift", "Dewarp.swift"]
+            sources: ["Models.swift", "Reflow.swift", "Dewarp.swift", "SwipeSelection.swift"]
         ),
         .testTarget(
             name: "ReflowTests",

@@ -28,7 +28,7 @@ Signing is set to "Sign to Run Locally", so you don't need a developer account. 
    - An **orange background** means Vision wasn't sure about that line.
    - A **purple dotted underline** means a line-end hyphen was removed. Put it back if the word really is hyphenated (for example, "Cross-roads").
    - You can type into the text to fix mistakes before saving.
-4. **Select a passage.** The matching lines light up yellow on the photo.
+4. **Select a passage.** Either drag across the printed lines on the photo, like a highlighter (it starts and stops on whole words, and selects every line in between), or select text in the right-hand pane. The matching lines light up yellow on the photo and the passage is selected in the text, ready to check and save.
 5. Fill in **Book** and **Page** if you like, then press **⌘↩** to save the highlight.
 6. Highlights appear in the right-hand panel. Use the share button to copy them all as Markdown or export a `.md` file.
 
@@ -68,7 +68,7 @@ This is a 2D model of the lines, not a 3D model of the paper. It handles bending
 
 ## Tests
 
-The reflow and page-straightening logic have unit tests in `Tests/ReflowTests` and `Tests/DewarpTests`, run with `swift test` from the repository folder (or open `Package.swift` in Xcode and press ⌘U). `Tests/ReflowTests/Fixtures` holds recorded pages as JSON: each line's text, confidence, upright box and corners. `Tests/DewarpTests` checks the fit on synthetic curved, flat and partial pages with a known shape, the image resampling, and word-centre samples from the curved test photo.
+The reflow, swipe-to-highlight and page-straightening logic have unit tests in `Tests/ReflowTests` and `Tests/DewarpTests`, run with `swift test` from the repository folder (or open `Package.swift` in Xcode and press ⌘U). `Tests/ReflowTests/Fixtures` holds recorded pages as JSON: each line's text, confidence, upright box and corners. `Tests/DewarpTests` checks the fit on synthetic curved, flat and partial pages with a known shape, the image resampling, and word-centre samples from the curved test photo.
 
 ## Notes
 

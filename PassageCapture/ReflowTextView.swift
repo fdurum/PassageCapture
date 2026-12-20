@@ -8,6 +8,9 @@ import AppKit
 struct ReflowTextView: NSViewRepresentable {
     var result: ReflowResult
     var version: Int
+    /// A selection to make from outside (a swipe on the photo), applied whenever its version changes.
+    var selectionRequest: NSRange? = nil
+    var selectionRequestVersion = 0
     var onSelectionChange: (NSRange, String) -> Void
     var onEdit: () -> Void
 
@@ -35,6 +38,10 @@ struct ReflowTextView: NSViewRepresentable {
             context.coordinator.appliedVersion = version
             context.coordinator.apply(result)
         }
+        if context.coordinator.appliedSelectionVersion != selectionRequestVersion {
+            context.coordinator.appliedSelectionVersion = selectionRequestVersion
+            if let range = selectionRequest { context.coordinator.select(range) }
+        }
     }
 
     static var baseAttributes: [NSAttributedString.Key: Any] {
@@ -52,6 +59,7 @@ struct ReflowTextView: NSViewRepresentable {
         var parent: ReflowTextView
         weak var textView: NSTextView?
         var appliedVersion = -1
+        var appliedSelectionVersion = 0
         private var isApplying = false
 
         init(parent: ReflowTextView) { self.parent = parent }
@@ -80,6 +88,15 @@ struct ReflowTextView: NSViewRepresentable {
             }
             storage.setAttributedString(attributed)
             textView.setSelectedRange(NSRange(location: 0, length: 0))
+        }
+
+        /// Selects a range chosen on the photo and scrolls it into view. Reports it like a selection made
+        /// by hand, so the photo highlights and the Save button follow.
+        func select(_ range: NSRange) {
+            guard let textView, NSMaxRange(range) <= (textView.string as NSString).length else { return }
+            if textView.window?.firstResponder !== textView { textView.window?.makeFirstResponder(textView) }
+            textView.setSelectedRange(range)
+            textView.scrollRangeToVisible(range)
         }
 
         func textViewDidChangeSelection(_ notification: Notification) {

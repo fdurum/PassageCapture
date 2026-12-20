@@ -119,6 +119,8 @@ struct ContentView: View {
                 case .reflowed:
                     ReflowTextView(result: state.result,
                                    version: state.resultVersion,
+                                   selectionRequest: state.requestedSelection,
+                                   selectionRequestVersion: state.selectionRequestVersion,
                                    onSelectionChange: { range, text in state.selectionChanged(range: range, text: text) },
                                    onEdit: { state.textEdited() })
                 case .raw:
@@ -126,6 +128,8 @@ struct ContentView: View {
                 }
             }
             .frame(maxHeight: .infinity)
+            // A swipe on the photo selects text, so show the reflowed text it selects.
+            .onChange(of: state.selectionRequestVersion) { mode = .reflowed }
 
             Divider()
 

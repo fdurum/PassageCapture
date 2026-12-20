@@ -5,6 +5,7 @@ import SwiftUI
 ///  • grey dashed outline — lines on the other page (click one to switch pages)
 ///  • orange outline — low confidence
 ///  • yellow fill — lines covered by your current text selection
+/// Drag across the lines to select a passage, like a highlighter.
 struct PageImageView: View {
     @Environment(AppState.self) private var state
     var showBoxes: Bool
@@ -48,6 +49,16 @@ struct PageImageView: View {
                     }
                 }
                 .frame(width: drawn.width, height: drawn.height)
+                // Swipe to highlight: drag across the printed lines, like a highlighter pen. Only on the
+                // photo, where the line positions belong (not on the straightened page).
+                .simultaneousGesture(
+                    DragGesture(minimumDistance: 3)
+                        .onChanged { drag in
+                            state.swipeChanged(from: CGPoint(x: drag.startLocation.x / scale, y: drag.startLocation.y / scale),
+                                               to: CGPoint(x: drag.location.x / scale, y: drag.location.y / scale))
+                        }
+                        .onEnded { _ in state.swipeEnded() },
+                    including: state.showFlattened && state.flattenedImage != nil ? .subviews : .all)
                 .position(x: geo.size.width / 2, y: geo.size.height / 2)
             }
         }
