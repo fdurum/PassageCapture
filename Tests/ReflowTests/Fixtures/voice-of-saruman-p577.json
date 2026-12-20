@@ -1,0 +1,230 @@
+{
+ "description": "Hand-built from IMG_0514.HEIC (The Two Towers, p. 577, 'The Voice of Saruman'), scaled to 1920x2560 like OCREngine does. Text is what the macOS prototype showed for this photo, OCR errors included. Line ends and baseline slopes were measured from the photo; heights, confidences and exact box edges are approximations, not real Vision output. 'rect' is the axis-aligned box Vision would report (bounding box of 'quad'). Quad order: topLeft, topRight, bottomRight, bottomLeft, pixels, origin top-left.",
+ "imageSize": [1920, 2560],
+ "lines": [
+  {
+   "id": 0,
+   "text": "THE VOICE OF SARUMAN",
+   "confidence": 1.0,
+   "rect": [806.3, 523.3, 546.7, 126.4],
+   "quad": [[811.6, 523.3], [1353.0, 620.1], [1347.8, 649.6], [806.3, 552.8]]
+  },
+  {
+   "id": 1,
+   "text": "\"Do you indeed?' said Gandalf. 'Well, I do not. I have now a last",
+   "confidence": 1.0,
+   "rect": [436.2, 597.3, 1217.8, 195.5],
+   "quad": [[441.9, 597.3], [1654.0, 746.7], [1648.4, 792.8], [436.2, 643.4]]
+  },
+  {
+   "id": 2,
+   "text": "task to do before I go: I must pay Saruman a farewell visit. Danger-",
+   "confidence": 1.0,
+   "rect": [368.9, 660.5, 1293.5, 172.4],
+   "quad": [[373.5, 660.5], [1662.4, 786.1], [1657.9, 832.9], [368.9, 707.3]]
+  },
+  {
+   "id": 3,
+   "text": "ous, and probably useless; out it must be done. Those of you who",
+   "confidence": 1.0,
+   "rect": [360.0, 717.9, 1303.7, 171.2],
+   "quad": [[364.5, 717.9], [1663.7, 841.7], [1659.2, 889.1], [360.0, 765.2]]
+  },
+  {
+   "id": 4,
+   "text": "wish may come with me - but beware. And do not jest! This is not the",
+   "confidence": 1.0,
+   "rect": [355.9, 748.7, 1310.5, 181.9],
+   "quad": [[360.9, 748.7], [1666.5, 882.9], [1661.5, 930.6], [355.9, 796.4]]
+  },
+  {
+   "id": 5,
+   "text": "time for it.'",
+   "confidence": 1.0,
+   "rect": [352.2, 819.8, 212.1, 57.6],
+   "quad": [[352.2, 829.4], [562.1, 819.8], [564.3, 867.8], [354.4, 877.4]]
+  },
+  {
+   "id": 6,
+   "text": "'I will come,' said Gimli. 'I wish to see him and learn if he really",
+   "confidence": 1.0,
+   "rect": [404.9, 868.1, 1271.5, 161.5],
+   "quad": [[409.2, 868.1], [1676.4, 980.7], [1672.1, 1029.6], [404.9, 917.0]]
+  },
+  {
+   "id": 7,
+   "text": "looks like you.'",
+   "confidence": 1.0,
+   "rect": [340.4, 940.3, 312.5, 50.4],
+   "quad": [[340.4, 941.5], [652.7, 940.3], [652.9, 989.6], [340.6, 990.8]]
+  },
+  {
+   "id": 8,
+   "text": "'And how will you learn that, Master Dwarf?' said Gandalf. 'Saru-",
+   "confidence": 1.0,
+   "rect": [394.8, 987.7, 1294.1, 150.6],
+   "quad": [[398.8, 987.7], [1689.0, 1088.2], [1685.1, 1138.3], [394.8, 1037.8]]
+  },
+  {
+   "id": 9,
+   "text": "man could look like me in your eyes, if it suited his purpose with you.",
+   "confidence": 1.0,
+   "rect": [328.7, 1050.2, 1365.0, 134.2],
+   "quad": [[331.8, 1050.2], [1693.7, 1133.7], [1690.6, 1184.4], [328.7, 1100.9]]
+  },
+  {
+   "id": 10,
+   "text": "And are you yet wise enough to detect all his counterfeits? Well, we",
+   "confidence": 1.0,
+   "rect": [321.2, 1109.6, 1373.6, 123.4],
+   "quad": [[323.9, 1109.6], [1694.8, 1181.8], [1692.1, 1233.0], [321.2, 1160.9]]
+  },
+  {
+   "id": 11,
+   "text": "shall see, perhaps. He may be shy of showing himself before many",
+   "confidence": 1.0,
+   "rect": [315.0, 1174.8, 1383.4, 113.4],
+   "quad": [[317.3, 1174.8], [1698.4, 1236.3], [1696.1, 1288.3], [315.0, 1226.7]]
+  },
+  {
+   "id": 12,
+   "text": "different eyes together. But I have ordered all the Ents to remove",
+   "confidence": 1.0,
+   "rect": [310.1, 1240.7, 1393.2, 101.7],
+   "quad": [[312.0, 1240.7], [1703.3, 1289.8], [1701.5, 1342.4], [310.1, 1293.2]]
+  },
+  {
+   "id": 13,
+   "text": "themselves from sight, so perhaps we shall persuade him to come out?",
+   "confidence": 1.0,
+   "rect": [306.5, 1308.8, 1396.5, 88.0],
+   "quad": [[307.9, 1308.8], [1703.1, 1343.6], [1701.7, 1396.9], [306.5, 1362.0]]
+  },
+  {
+   "id": 14,
+   "text": "'What's the danger?' asked Pippin. 'Will he shoot at us, and pour",
+   "confidence": 1.0,
+   "rect": [366.9, 1375.4, 1345.0, 77.9],
+   "quad": [[367.8, 1375.4], [1711.8, 1399.5], [1710.9, 1453.4], [366.9, 1429.3]]
+  },
+  {
+   "id": 15,
+   "text": "fire out of the windows; or can he put a spell on us from a distance?",
+   "confidence": 1.0,
+   "rect": [291.7, 1445.1, 1414.8, 64.1],
+   "quad": [[292.0, 1445.1], [1706.4, 1454.8], [1706.1, 1509.3], [291.7, 1499.7]]
+  },
+  {
+   "id": 16,
+   "text": "ạThe last is most likely, if you ride to his door with a light heart,",
+   "confidence": 1.0,
+   "rect": [371.1, 1510.5, 1325.0, 59.3],
+   "quad": [[371.1, 1514.6], [1695.9, 1510.5], [1696.1, 1565.6], [371.3, 1569.7]]
+  },
+  {
+   "id": 17,
+   "text": "said Gandalf. 'But there is no knowing what he can do, or may choose",
+   "confidence": 1.0,
+   "rect": [278.7, 1567.9, 1449.6, 72.9],
+   "quad": [[278.7, 1585.0], [1727.7, 1567.9], [1728.3, 1623.8], [279.4, 1640.9]]
+  },
+  {
+   "id": 18,
+   "text": "to try. A wild beast cornered is not safe to approach. And Saruman",
+   "confidence": 1.0,
+   "rect": [270.8, 1625.8, 1461.6, 86.6],
+   "quad": [[270.8, 1656.0], [1731.3, 1625.8], [1732.4, 1682.3], [271.9, 1712.4]]
+  },
+  {
+   "id": 19,
+   "text": "has powers you do not guess. Beware of his voice!'",
+   "confidence": 1.0,
+   "rect": [264.2, 1697.3, 1183.0, 89.5],
+   "quad": [[264.2, 1729.6], [1445.6, 1697.3], [1447.2, 1754.5], [265.7, 1786.8]]
+  },
+  {
+   "id": 20,
+   "text": "They came now to the foot of Orthanc. It was black, and the rock",
+   "confidence": 1.0,
+   "rect": [328.6, 1798.4, 1422.7, 136.8],
+   "quad": [[328.6, 1876.8], [1748.1, 1798.4], [1751.4, 1856.8], [331.9, 1935.2]]
+  },
+  {
+   "id": 21,
+   "text": "gleamed as if it were wet. The many faces of the stone had sharp edges",
+   "confidence": 1.0,
+   "rect": [241.4, 1861.8, 1514.1, 152.8],
+   "quad": [[241.4, 1955.5], [1751.8, 1861.8], [1755.4, 1920.9], [245.0, 2014.6]]
+  },
+  {
+   "id": 22,
+   "text": "as though they had been newly chiselled. A few scorings, and small",
+   "confidence": 1.0,
+   "rect": [234.6, 1924.9, 1527.5, 169.6],
+   "quad": [[234.6, 2034.7], [1757.8, 1924.9], [1762.2, 1984.8], [239.0, 2094.5]]
+  },
+  {
+   "id": 23,
+   "text": "flake-like splinters near the base, were all the marks that it bore of the",
+   "confidence": 1.0,
+   "rect": [227.9, 1986.4, 1541.0, 187.9],
+   "quad": [[227.9, 2113.8], [1763.9, 1986.4], [1768.9, 2046.9], [232.9, 2174.3]]
+  },
+  {
+   "id": 24,
+   "text": "fury of the Ents.",
+   "confidence": 1.0,
+   "rect": [222.7, 2163.1, 450.5, 80.1],
+   "quad": [[222.7, 2181.3], [670.7, 2163.1], [673.3, 2225.0], [225.3, 2243.2]]
+  },
+  {
+   "id": 25,
+   "text": "On the eastern side, in the angle of two piers, there was a great",
+   "confidence": 1.0,
+   "rect": [293.5, 2108.8, 1489.1, 225.5],
+   "quad": [[293.5, 2272.4], [1775.8, 2108.8], [1782.6, 2170.5], [300.4, 2334.2]]
+  },
+  {
+   "id": 26,
+   "text": "door, high above the ground; and over it was a shuttered window,",
+   "confidence": 1.0,
+   "rect": [205.4, 2183.6, 1580.8, 223.7],
+   "quad": [[205.4, 2344.7], [1779.8, 2183.6], [1786.2, 2246.2], [211.8, 2407.3]]
+  },
+  {
+   "id": 27,
+   "text": "opening upon a balcony hedged with iron bars. Up to the threshold of",
+   "confidence": 1.0,
+   "rect": [198.3, 2240.1, 1591.2, 259.0],
+   "quad": [[198.3, 2435.9], [1781.7, 2240.1], [1789.5, 2303.3], [206.1, 2499.1]]
+  },
+  {
+   "id": 28,
+   "text": "the door there mounted a flight of twenty-seven broad stairs, hewn by",
+   "confidence": 1.0,
+   "rect": [194.5, 2308.1, 1601.5, 260.2],
+   "quad": [[194.5, 2504.3], [1788.1, 2308.1], [1795.9, 2372.0], [202.3, 2568.3]]
+  },
+  {
+   "id": 29,
+   "text": "black stone. This was the only entrance",
+   "confidence": 1.0,
+   "rect": [1031.0, 2380.3, 779.6, 202.9],
+   "quad": [[1031.0, 2519.3], [1799.0, 2380.3], [1810.6, 2444.1], [1042.6, 2583.1]]
+  },
+  {
+   "id": 30,
+   "text": "ith deep embrasures in",
+   "confidence": 1.0,
+   "rect": [1382.4, 2441.8, 435.3, 148.9],
+   "quad": [[1382.4, 2526.8], [1804.8, 2441.8], [1817.6, 2505.7], [1395.2, 2590.7]]
+  },
+  {
+   "id": 31,
+   "text": "er faces",
+   "confidence": 1.0,
+   "rect": [1669.2, 2499.6, 155.9, 97.1],
+   "quad": [[1669.2, 2533.0], [1810.0, 2499.6], [1825.2, 2563.4], [1684.4, 2596.8]]
+  }
+ ]
+}
