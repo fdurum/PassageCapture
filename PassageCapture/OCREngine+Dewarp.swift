@@ -27,15 +27,20 @@ extension OCREngine {
     }
 
     /// Reads the page, flattening it first when the text lines show that it is curved or skewed.
+    /// `original` is the same photo at a higher resolution, if there is one: the straightened page is drawn
+    /// from it, so that thin marks such as quotes and commas survive the resampling. Line positions are
+    /// always returned in `image`'s pixels.
     /// `progress` is called (on a background queue) with values from 0 to 1.
     static func recognizePage(_ image: CGImage,
+                              original: CGImage? = nil,
                               languageCorrection: Bool,
                               flatten: Bool = true,
                               progress: (@Sendable (Double) -> Void)? = nil) async throws -> PageRecognition {
         try await withCheckedThrowingContinuation { continuation in
             DispatchQueue.global(qos: .userInitiated).async {
                 do {
-                    continuation.resume(returning: try recognizePageNow(image, languageCorrection: languageCorrection,
+                    continuation.resume(returning: try recognizePageNow(image, original: original ?? image,
+                                                                        languageCorrection: languageCorrection,
                                                                         flatten: flatten, progress: progress))
                 } catch {
                     continuation.resume(throwing: error)
@@ -44,7 +49,7 @@ extension OCREngine {
         }
     }
 
-    private static func recognizePageNow(_ image: CGImage, languageCorrection: Bool, flatten: Bool,
+    private static func recognizePageNow(_ image: CGImage, original: CGImage, languageCorrection: Bool, flatten: Bool,
                                          progress: (@Sendable (Double) -> Void)?) throws -> PageRecognition {
         var timing = PageRecognition.Timing()
         var clock = DispatchTime.now()
@@ -90,8 +95,12 @@ extension OCREngine {
             timing.dewarp = lap()
             return unflattened()
         }
-        let map = DewarpMap(warp: warp, bounds: bounds)
-        guard let flat = DewarpRenderer.render(image, with: map) else {
+        // Draw the straightened page at the original photo's resolution (up to 4096 px on the long side),
+        // sampling the original rather than the working copy.
+        let sourceScale = max(1, Double(original.width) / Double(image.width))
+        let outputScale = max(1, min(sourceScale, maxFlattenedSide / Double(max(bounds.width, bounds.height))))
+        let map = DewarpMap(warp: warp, bounds: bounds, scale: outputScale)
+        guard let flat = DewarpRenderer.render(original, sourceScale: sourceScale, with: map) else {
             timing.dewarp = lap()
             return unflattened()
         }
@@ -106,7 +115,8 @@ extension OCREngine {
 
         // 4. Map the new lines back onto the photo. Lines outside the main page's text (a sliver of the
         //    facing page caught in the margin) are dropped; the first pass already read those.
-        let keepX = (textBounds.minX - bounds.minX - warp.textHeight)...(textBounds.maxX - bounds.minX + warp.textHeight)
+        let s = CGFloat(outputScale)
+        let keepX = ((textBounds.minX - bounds.minX - warp.textHeight) * s)...((textBounds.maxX - bounds.minX + warp.textHeight) * s)
         let mapped = second.map { $0.line }
             .filter { keepX.contains($0.rect.midX) }
             .map { mapToPhoto($0, map) }
@@ -125,6 +135,9 @@ extension OCREngine {
         }
         return PageRecognition(lines: renumbered, flattenedImage: flat, timing: timing)
     }
+
+    /// Largest straightened image drawn, in pixels on the long side. Bigger costs Vision time for little gain.
+    static let maxFlattenedSide = 4096.0
 
     /// Points along the middle of a line, for fitting the page shape. Word centres follow the curve of
     /// the line; the line's own end points are added so that one- and two-word lines still count.
@@ -196,7 +209,8 @@ extension OCREngine {
 /// Draws the flattened page with Accelerate: the photo is converted to 8-bit grey (all Vision needs),
 /// resampled through the `DewarpMap`, and wrapped back up as a CGImage.
 enum DewarpRenderer {
-    static func render(_ image: CGImage, with map: DewarpMap) -> CGImage? {
+    /// `sourceScale` is `image`'s size relative to the photo the map was built on.
+    static func render(_ image: CGImage, sourceScale: Double = 1, with map: DewarpMap) -> CGImage? {
         guard let format = vImage_CGImageFormat(bitsPerComponent: 8, bitsPerPixel: 8,
                                                 colorSpace: CGColorSpaceCreateDeviceGray(),
                                                 bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.none.rawValue)),
@@ -210,7 +224,7 @@ enum DewarpRenderer {
         let dst = UnsafeMutableBufferPointer(start: output.data.assumingMemoryBound(to: UInt8.self),
                                              count: output.rowBytes * Int(output.height))
         map.remap(gray: src, width: Int(source.width), height: Int(source.height), rowBytes: source.rowBytes,
-                  into: dst, outRowBytes: output.rowBytes)
+                  sourceScale: Float(sourceScale), into: dst, outRowBytes: output.rowBytes)
         return try? output.createCGImage(format: format)
     }
 }

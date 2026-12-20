@@ -384,6 +384,9 @@ struct DewarpMap {
     let height: Int
     /// The flattened image's top-left corner, in flat page coordinates.
     let origin: CGPoint
+    /// Flattened-image pixels per flat page unit (one photo pixel). Above 1 draws the page larger than
+    /// the working photo, so detail from a higher-resolution original survives the resampling.
+    let scale: Double
     /// Grid spacing, in flattened-image pixels.
     let spacing: Int
     let columns: Int
@@ -391,22 +394,26 @@ struct DewarpMap {
     /// Photo position of each grid node, row by row, as x, y pairs.
     private(set) var grid: [Float]
 
-    /// Builds the map for the part of the flat page given by `bounds` (flat page coordinates).
-    init(warp: PageWarp, bounds: CGRect, spacing: Int = 16) {
-        let width = max(1, Int(bounds.width.rounded())), height = max(1, Int(bounds.height.rounded()))
+    /// Builds the map for the part of the flat page given by `bounds` (flat page coordinates), drawn at
+    /// `scale` flattened-image pixels per flat unit. Grid positions are in photo pixels either way.
+    init(warp: PageWarp, bounds: CGRect, scale: Double = 1, spacing: Int = 16) {
+        let width = max(1, Int((Double(bounds.width) * scale).rounded()))
+        let height = max(1, Int((Double(bounds.height) * scale).rounded()))
         self.width = width; self.height = height
         self.origin = bounds.origin
+        self.scale = scale
         self.spacing = spacing
+        let unit = Double(spacing) / scale   // grid spacing in flat page units
         columns = width / spacing + 2
         rows = height / spacing + 2
         grid = [Float](repeating: 0, count: columns * rows * 2)
 
         // For each grid row (one flat height v), tabulate arc length against x once, then read off the
         // x for every column. Much faster than inverting point by point.
-        let step = Double(spacing) / 4
+        let step = unit / 4
         for r in 0..<rows {
-            let v = Double(bounds.minY) + Double(r * spacing)
-            let uMin = Double(bounds.minX), uMax = Double(bounds.minX) + Double((columns - 1) * spacing)
+            let v = Double(bounds.minY) + Double(r) * unit
+            let uMin = Double(bounds.minX), uMax = Double(bounds.minX) + Double(columns - 1) * unit
             // Walk outward from the middle of the text (where u = x) until the arc length covers the row.
             var left: [(x: Double, u: Double)] = [(warp.xCentre, warp.xCentre)], right = left
             while left.last!.u > uMin - step {
@@ -422,7 +429,7 @@ struct DewarpMap {
             let table = left.reversed() + right.dropFirst()
             var i = 0
             for c in 0..<columns {
-                let u = uMin + Double(c * spacing)
+                let u = uMin + Double(c) * unit
                 while i + 2 < table.count && table[i + 1].u < u { i += 1 }
                 let a = table[i], b = table[i + 1]
                 let t = b.u == a.u ? 0 : (u - a.u) / (b.u - a.u)
@@ -451,7 +458,11 @@ struct DewarpMap {
 
     /// Resamples an 8-bit greyscale photo into the flattened image. Pixels that fall outside the photo
     /// become `background`. Rows are processed in parallel.
+    ///
+    /// `sourceScale` is the size of `source` relative to the photo the page was fitted on: pass 1.6 to
+    /// sample a 4032 px original when the fit used the 2560 px working copy.
     func remap(gray source: UnsafeBufferPointer<UInt8>, width sw: Int, height sh: Int, rowBytes: Int,
+               sourceScale: Float = 1,
                into out: UnsafeMutableBufferPointer<UInt8>, outRowBytes: Int, background: UInt8 = 255) {
         let grid = self.grid, columns = self.columns, spacing = self.spacing, width = self.width
         let inv = 1 / Float(spacing)
@@ -468,8 +479,8 @@ struct DewarpMap {
                 let i00 = (r * columns + c) * 2, i10 = i00 + 2
                 let i01 = i00 + columns * 2, i11 = i01 + 2
                 let w00 = (1 - fx) * (1 - fy), w10 = fx * (1 - fy), w01 = (1 - fx) * fy, w11 = fx * fy
-                let sx = grid[i00] * w00 + grid[i10] * w10 + grid[i01] * w01 + grid[i11] * w11
-                let sy = grid[i00 + 1] * w00 + grid[i10 + 1] * w10 + grid[i01 + 1] * w01 + grid[i11 + 1] * w11
+                let sx = (grid[i00] * w00 + grid[i10] * w10 + grid[i01] * w01 + grid[i11] * w11) * sourceScale
+                let sy = (grid[i00 + 1] * w00 + grid[i10 + 1] * w10 + grid[i01 + 1] * w01 + grid[i11 + 1] * w11) * sourceScale
                 if sx < 0 || sy < 0 || sx > maxX || sy > maxY {
                     out[o] = background
                 } else {

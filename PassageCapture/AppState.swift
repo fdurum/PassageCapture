@@ -9,6 +9,8 @@ final class AppState {
 
     // Photo and recognition
     var image: CGImage?
+    /// The same photo at up to 4096 px, used only to draw the straightened page sharply.
+    private var originalImage: CGImage?
     var imageName = ""
     var lines: [OCRLine] = []
     var columns: [Reflow.Column] = []
@@ -52,6 +54,8 @@ final class AppState {
             return
         }
         image = cg
+        originalImage = OCREngine.loadImage(from: data, maxPixelSize: 4096)
+        flattenedImage = nil
         imageName = name
         lines = []
         columns = []
@@ -94,10 +98,11 @@ final class AppState {
         lastFlattenSeconds = nil
         flattenedImage = nil
         let correction = useLanguageCorrection
+        let original = originalImage
         let flatten = flattenPages
         Task {
             do {
-                let page = try await OCREngine.recognizePage(image, languageCorrection: correction, flatten: flatten) { fraction in
+                let page = try await OCREngine.recognizePage(image, original: original, languageCorrection: correction, flatten: flatten) { fraction in
                     Task { @MainActor in self.recognitionProgress = fraction }
                 }
                 let found = page.lines

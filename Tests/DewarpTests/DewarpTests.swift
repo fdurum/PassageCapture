@@ -140,6 +140,44 @@ final class DewarpTests: XCTestCase {
         }
     }
 
+    func testHigherResolutionMapCoversTheSamePage() throws {
+        let lines = curvedPage()
+        let warp = try XCTUnwrap(PageWarp.fit(lines))
+        let bounds = flatBounds(warp, lines, margin: 90)
+        let base = DewarpMap(warp: warp, bounds: bounds)
+        let sharp = DewarpMap(warp: warp, bounds: bounds, scale: 1.6)
+        XCTAssertEqual(Double(sharp.width), Double(base.width) * 1.6, accuracy: 1)
+        XCTAssertEqual(Double(sharp.height), Double(base.height) * 1.6, accuracy: 1)
+        // The same spot on the page lands on the same photo pixel at either size.
+        for (x, y) in [(40.0, 40.0), (500.0, 800.0), (Double(base.width) - 20, Double(base.height) - 20)] {
+            let a = base.photoPoint(CGPoint(x: x, y: y))
+            let b = sharp.photoPoint(CGPoint(x: x * 1.6, y: y * 1.6))
+            XCTAssertEqual(Double(hypot(a.x - b.x, a.y - b.y)), 0, accuracy: 0.5)
+        }
+    }
+
+    func testRemapSamplesAHigherResolutionOriginal() throws {
+        let lines = curvedPage()
+        let warp = try XCTUnwrap(PageWarp.fit(lines))
+        // The fit used an 1800 × 2400 working copy; the original is twice the size.
+        let (sw, sh, k) = (3600, 4800, 2)
+        var photo = [UInt8](repeating: 0, count: sw * sh)
+        for y in 0..<sh { for x in 0..<sw { photo[y * sw + x] = UInt8((x / 16 + y / 16) % 256) } }
+        let map = DewarpMap(warp: warp, bounds: flatBounds(warp, lines, margin: 90), scale: 2)
+        var out = [UInt8](repeating: 0, count: map.width * map.height)
+        photo.withUnsafeBufferPointer { src in
+            out.withUnsafeMutableBufferPointer { dst in
+                map.remap(gray: src, width: sw, height: sh, rowBytes: sw, sourceScale: Float(k),
+                          into: dst, outRowBytes: map.width)
+            }
+        }
+        for (x, y) in [(20, 20), (1200, 1400), (map.width - 9, map.height - 9), (666, 2000)] {
+            let p = map.photoPoint(CGPoint(x: x, y: y))   // working-copy pixels
+            let expected = Int((Int(p.x * CGFloat(k)) / 16 + Int(p.y * CGFloat(k)) / 16) % 256)
+            XCTAssertEqual(Int(out[y * map.width + x]), expected, accuracy: 2, "at \(x), \(y)")
+        }
+    }
+
     func testRemapFillsOutsideThePhotoWithBackground() throws {
         let warp = try XCTUnwrap(PageWarp.fit(curvedPage()))
         let map = DewarpMap(warp: warp, bounds: CGRect(x: -6000, y: -6000, width: 64, height: 64))
