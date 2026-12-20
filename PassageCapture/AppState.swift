@@ -9,6 +9,8 @@ final class AppState {
 
     // Photo and recognition
     var image: CGImage?
+    /// The same photo at up to 4096 px, used only to draw the straightened page sharply.
+    private var originalImage: CGImage?
     var imageName = ""
     var lines: [OCRLine] = []
     var columns: [Reflow.Column] = []
@@ -19,12 +21,28 @@ final class AppState {
     var isRecognizing = false
     var recognitionProgress = 0.0
     var lastRecognitionSeconds: Double?
+    /// How long straightening the page took (fitting, resampling and the second Vision pass), or nil if
+    /// the page was flat enough to read as it was.
+    var lastFlattenSeconds: Double?
+    /// The straightened page Vision read on its second pass, if there was one.
+    var flattenedImage: CGImage?
+    var showFlattened = false
+    /// Straighten curved or skewed pages before reading them.
+    var flattenPages = true { didSet { if oldValue != flattenPages { rerun() } } }
     var errorMessage: String?
     var useLanguageCorrection = true { didSet { if oldValue != useLanguageCorrection { rerun() } } }
 
     // Selection and editing
     var selectedText = ""
     var selectedLineIDs: Set<Int> = []
+    /// For each selected line, the part of it the selection covers (fractions along the line), so the
+    /// photo highlights just those words.
+    var selectedSpans: [Int: ClosedRange<CGFloat>] = [:]
+    /// A selection the photo asks the text pane to make, after a swipe across the lines.
+    /// The version is bumped on every request so the text view knows to apply it.
+    var requestedSelection: NSRange?
+    var selectionRequestVersion = 0
+    private var swipeEnd: SwipeSelection.Spot?
     var textWasEdited = false
 
     // Highlights
@@ -44,6 +62,11 @@ final class AppState {
             return
         }
         image = cg
+        // A new photo is usually a different page, maybe of a different book: start the fields empty.
+        book = ""
+        page = ""
+        originalImage = OCREngine.loadImage(from: data, maxPixelSize: 4096)
+        flattenedImage = nil
         imageName = name
         lines = []
         columns = []
@@ -52,6 +75,7 @@ final class AppState {
         resultVersion += 1
         selectedText = ""
         selectedLineIDs = []
+        selectedSpans = [:]
         errorMessage = nil
         rerun()
     }
@@ -83,15 +107,23 @@ final class AppState {
         isRecognizing = true
         recognitionProgress = 0
         lastRecognitionSeconds = nil
+        lastFlattenSeconds = nil
+        flattenedImage = nil
         let correction = useLanguageCorrection
+        let original = originalImage
+        let flatten = flattenPages
         Task {
-            let started = Date()
             do {
-                let found = try await OCREngine.recognize(image, languageCorrection: correction) { fraction in
+                let page = try await OCREngine.recognizePage(image, original: original, languageCorrection: correction, flatten: flatten) { fraction in
                     Task { @MainActor in self.recognitionProgress = fraction }
                 }
-                self.lastRecognitionSeconds = Date().timeIntervalSince(started)
-                print("Vision: \(found.count) lines in \(String(format: "%.2f", self.lastRecognitionSeconds ?? 0)) s, image \(image.width)×\(image.height)")
+                let found = page.lines
+                let t = page.timing
+                self.lastRecognitionSeconds = t.total
+                self.flattenedImage = page.flattenedImage
+                self.lastFlattenSeconds = page.flattenedImage == nil ? nil : t.dewarp + t.secondPass
+                print(String(format: "Vision: %d lines in %.2f s (first pass %.2f s, dewarp %.3f s, second pass %.2f s), image %d×%d",
+                             found.count, t.total, t.firstPass, t.dewarp, t.secondPass, image.width, image.height))
                 self.lines = found
                 self.columns = Reflow.columns(from: found)
                 self.selectedColumnIndex = Reflow.mainColumnIndex(self.columns)
@@ -122,6 +154,7 @@ final class AppState {
         textWasEdited = false
         selectedText = ""
         selectedLineIDs = []
+        selectedSpans = [:]
     }
 
     var columnLineIDs: Set<Int> { Set(result.lineIDsInOrder) }
@@ -132,15 +165,51 @@ final class AppState {
 
     func selectionChanged(range: NSRange, text: String) {
         selectedText = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !textWasEdited, range.length > 0 else { selectedLineIDs = []; return }
-        selectedLineIDs = Set(result.lineRanges.compactMap { id, r in
-            NSIntersectionRange(r, range).length > 0 ? id : nil
-        })
+        guard !textWasEdited, range.length > 0 else { selectedLineIDs = []; selectedSpans = [:]; return }
+        var spans: [Int: ClosedRange<CGFloat>] = [:]
+        for (id, r) in result.lineRanges {
+            let overlap = NSIntersectionRange(r, range)
+            guard overlap.length > 0 else { continue }
+            // The line's text sits at r in the reflowed text (less a removed line-end hyphen). When a
+            // printed line was split into pieces the offsets don't line up, so highlight it whole.
+            if let line = lines.first(where: { $0.id == id }),
+               abs((line.text as NSString).length - r.length) <= 1 {
+                let lo = overlap.location - r.location
+                let span = line.span(ofCharacters: lo, lo + overlap.length)
+                spans[id] = span.start...max(span.start, span.end)
+            } else {
+                spans[id] = 0...1
+            }
+        }
+        selectedSpans = spans
+        selectedLineIDs = Set(spans.keys)
+    }
+
+    // MARK: Swipe to highlight
+
+    /// Called as the user drags across the photo (points in photo pixels). Selects the passage from the
+    /// word where the drag started to the word under the pointer now, like a highlighter.
+    func swipeChanged(from start: CGPoint, to current: CGPoint) {
+        guard !textWasEdited else { return }
+        let pageIDs = columnLineIDs
+        let pageLines = lines.filter { pageIDs.contains($0.id) }
+        guard let a = SwipeSelection.spot(at: start, in: pageLines) else { return }
+        // Between lines (or past the text) keep the last line the pointer was on.
+        if let b = SwipeSelection.spot(at: current, in: pageLines) { swipeEnd = b }
+        guard let b = swipeEnd, let range = SwipeSelection.range(from: a, to: b, in: result, lines: pageLines) else { return }
+        guard range != requestedSelection else { return }
+        requestedSelection = range
+        selectionRequestVersion += 1
+    }
+
+    func swipeEnded() {
+        swipeEnd = nil
     }
 
     func textEdited() {
         textWasEdited = true
         selectedLineIDs = []
+        selectedSpans = [:]
     }
 
     // MARK: Highlights

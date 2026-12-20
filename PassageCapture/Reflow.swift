@@ -170,7 +170,10 @@ enum Reflow {
         func startsNewParagraph(_ i: Int) -> Bool {
             let row = rows[i].line, prev = rows[i - 1].line, h = unit(i - 1, i)
             if pitches[i - 1] > 1.5 * typicalPitch { return true }                      // extra vertical space
-            if max(row.height, prev.height) / min(row.height, prev.height) > 1.4 { return true } // font size change
+            // Font size change. Only between full-width lines: a short line (the last line of a paragraph, a
+            // single word) often comes back from Vision with a looser box, which would look like a size change.
+            if max(row.height, prev.height) / min(row.height, prev.height) > 1.4,
+               min(row.right.x - row.left.x, prev.right.x - prev.left.x) > 8 * h { return true }
             if isIsolated(i - 1) || isIsolated(i) { return true }                       // heading
             if isFragment(i) || isFragment(i - 1) { return true }                       // cut off by the photo edge
             // First-line indent, compared with the neighbouring lines so that a drifting left edge doesn't matter.
@@ -178,8 +181,10 @@ enum Reflow {
             if i + 1 < rows.count { neighbours.append(rows[i + 1].line.left.x) }
             if row.left.x - (neighbours.min() ?? row.left.x) > 0.7 * h { return true }
             // A sentence that ends well short of the right margin closes its paragraph.
-            let endsSentence = rows[i - 1].text.trimmingCharacters(in: .whitespaces).last.map { ".!?’”'\")".contains($0) } ?? false
+            let endsSentence = rows[i - 1].text.trimmingCharacters(in: .whitespaces).last.map { ".!?…’”'\")»".contains($0) } ?? false
             if endsSentence && prev.right.x < localRight(i - 1) - 3 * h { return true }
+            // Dialogue in Spanish (and many other) books: each speech opens with a dash on a new line.
+            if endsSentence && opensWithDialogueDash(rows[i].text) { return true }
             return false
         }
 
@@ -242,6 +247,18 @@ enum Reflow {
     }
 
     // MARK: - Helpers
+
+    /// "—¿A la matrona?", "– Yes," or "-Sí" (a dash Vision read as a hyphen): a line that opens a speech.
+    /// A hyphen only counts before a capital letter or an opening ¿ or ¡, so a word split across lines
+    /// doesn't match.
+    static func opensWithDialogueDash(_ s: String) -> Bool {
+        let t = s.trimmingCharacters(in: .whitespaces)
+        guard let first = t.first else { return false }
+        if first == "\u{2014}" || first == "\u{2015}" { return true }   // em dash, horizontal bar
+        guard first == "-" || first == "\u{2013}" else { return false }
+        let next = t.dropFirst().first { !$0.isWhitespace }
+        return next.map { $0.isUppercase || $0 == "¿" || $0 == "¡" || $0 == "«" } ?? false
+    }
 
     private static func firstWord(of s: String) -> String { String(s.prefix { !$0.isWhitespace }) }
 
