@@ -131,7 +131,7 @@ extension OCREngine {
 
         let combined = firstLines.filter { !mainIDs.contains($0.id) } + mapped
         let renumbered = combined.enumerated().map { index, line -> OCRLine in
-            OCRLine(id: index, text: line.text, rect: line.rect, confidence: line.confidence, quad: line.quad)
+            OCRLine(id: index, text: line.text, rect: line.rect, confidence: line.confidence, quad: line.quad, words: line.words)
         }
         return PageRecognition(lines: renumbered, flattenedImage: flat, timing: timing)
     }
@@ -195,7 +195,9 @@ extension OCREngine {
         }
         let photoQuad = OCRLine.Quad(topLeft: map.photoPoint(q.topLeft), topRight: map.photoPoint(q.topRight),
                                      bottomRight: map.photoPoint(q.bottomRight), bottomLeft: map.photoPoint(q.bottomLeft))
-        return OCRLine(id: line.id, text: line.text, rect: boundingBox(edge), confidence: line.confidence, quad: photoQuad)
+        // Word positions are fractions along the line, which straightening doesn't change.
+        return OCRLine(id: line.id, text: line.text, rect: boundingBox(edge), confidence: line.confidence, quad: photoQuad,
+                       words: line.words)
     }
 
     private static func boundingBox(_ points: [CGPoint]) -> CGRect {

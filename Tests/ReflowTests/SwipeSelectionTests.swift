@@ -66,3 +66,41 @@ final class SwipeSelectionTests: XCTestCase {
         XCTAssertTrue(text.hasSuffix("come,'"), text)
     }
 }
+
+/// Highlighting part of a line on the photo.
+final class LineSpanTests: XCTestCase {
+
+    /// "said Gimli and left" with word positions as Vision would give them.
+    private let line = OCRLine(id: 0, text: "said Gimli and left", rect: .zero, confidence: 1, quad: nil, words: [
+        .init(location: 0, length: 4, start: 0.00, end: 0.22),
+        .init(location: 5, length: 5, start: 0.27, end: 0.55),
+        .init(location: 11, length: 3, start: 0.60, end: 0.75),
+        .init(location: 15, length: 4, start: 0.80, end: 1.00),
+    ])
+
+    func testSpanCoversOnlyTheSelectedWords() {
+        let span = line.span(ofCharacters: 5, 14)   // "Gimli and"
+        XCTAssertEqual(span.start, 0.27, accuracy: 0.001)
+        XCTAssertEqual(span.end, 0.75, accuracy: 0.001)
+    }
+
+    func testPartOfAWordHighlightsThatWord() {
+        let span = line.span(ofCharacters: 7, 8)    // the "m" of "Gimli"
+        XCTAssertEqual(span.start, 0.27, accuracy: 0.001)
+        XCTAssertEqual(span.end, 0.55, accuracy: 0.001)
+    }
+
+    func testWithoutWordPositionsUsesCharacterCounts() {
+        let plain = OCRLine(id: 1, text: "0123456789", rect: .zero, confidence: 1)
+        let span = plain.span(ofCharacters: 2, 6)
+        XCTAssertEqual(span.start, 0.2, accuracy: 0.001)
+        XCTAssertEqual(span.end, 0.6, accuracy: 0.001)
+    }
+
+    func testCharacterOffsetFollowsWordPositions() {
+        XCTAssertEqual(line.characterOffset(at: 0.28), 5)    // start of "Gimli"
+        XCTAssertEqual(line.characterOffset(at: 0.25), 5)    // the gap before "Gimli" snaps to it
+        XCTAssertEqual(line.characterOffset(at: 0.56), 10)   // just past "Gimli" snaps to its end
+        XCTAssertEqual(line.characterOffset(at: 0.59), 11)   // nearer "and" snaps to its start
+    }
+}

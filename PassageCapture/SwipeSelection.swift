@@ -39,17 +39,25 @@ enum SwipeSelection {
     }
 
     /// The text range a stroke from `start` to `end` covers in the reflowed page, from the start of the
-    /// first word to the end of the last. The stroke can go either way.
-    static func range(from start: Spot, to end: Spot, in result: ReflowResult) -> NSRange? {
+    /// first word to the end of the last. The stroke can go either way. Pass the lines to place the ends
+    /// by Vision's word positions; without them, by character count.
+    static func range(from start: Spot, to end: Spot, in result: ReflowResult, lines: [OCRLine] = []) -> NSRange? {
         guard let i = result.lineIDsInOrder.firstIndex(of: start.lineID),
               let j = result.lineIDsInOrder.firstIndex(of: end.lineID),
               let first = result.lineRanges[start.lineID], let last = result.lineRanges[end.lineID] else { return nil }
         var (a, b, ra, rb) = (start, end, first, last)
         if j < i || (i == j && end.fraction < start.fraction) { (a, b, ra, rb) = (end, start, last, first) }
 
+        func offset(_ spot: Spot, _ r: NSRange) -> Int {
+            if let line = lines.first(where: { $0.id == spot.lineID }), !line.words.isEmpty,
+               abs((line.text as NSString).length - r.length) <= 1 {
+                return line.characterOffset(at: spot.fraction)
+            }
+            return Int((spot.fraction * CGFloat(r.length)).rounded())
+        }
         let text = result.text as NSString
-        let from = wordStart(in: text, at: ra.location + Int((a.fraction * CGFloat(ra.length)).rounded(.down)), within: ra)
-        let to = wordEnd(in: text, at: rb.location + Int((b.fraction * CGFloat(rb.length)).rounded(.up)), within: rb)
+        let from = wordStart(in: text, at: ra.location + offset(a, ra), within: ra)
+        let to = wordEnd(in: text, at: rb.location + offset(b, rb), within: rb)
         guard to > from else { return nil }
         return NSRange(location: from, length: to - from)
     }

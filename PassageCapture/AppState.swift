@@ -35,6 +35,9 @@ final class AppState {
     // Selection and editing
     var selectedText = ""
     var selectedLineIDs: Set<Int> = []
+    /// For each selected line, the part of it the selection covers (fractions along the line), so the
+    /// photo highlights just those words.
+    var selectedSpans: [Int: ClosedRange<CGFloat>] = [:]
     /// A selection the photo asks the text pane to make, after a swipe across the lines.
     /// The version is bumped on every request so the text view knows to apply it.
     var requestedSelection: NSRange?
@@ -72,6 +75,7 @@ final class AppState {
         resultVersion += 1
         selectedText = ""
         selectedLineIDs = []
+        selectedSpans = [:]
         errorMessage = nil
         rerun()
     }
@@ -150,6 +154,7 @@ final class AppState {
         textWasEdited = false
         selectedText = ""
         selectedLineIDs = []
+        selectedSpans = [:]
     }
 
     var columnLineIDs: Set<Int> { Set(result.lineIDsInOrder) }
@@ -160,10 +165,24 @@ final class AppState {
 
     func selectionChanged(range: NSRange, text: String) {
         selectedText = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !textWasEdited, range.length > 0 else { selectedLineIDs = []; return }
-        selectedLineIDs = Set(result.lineRanges.compactMap { id, r in
-            NSIntersectionRange(r, range).length > 0 ? id : nil
-        })
+        guard !textWasEdited, range.length > 0 else { selectedLineIDs = []; selectedSpans = [:]; return }
+        var spans: [Int: ClosedRange<CGFloat>] = [:]
+        for (id, r) in result.lineRanges {
+            let overlap = NSIntersectionRange(r, range)
+            guard overlap.length > 0 else { continue }
+            // The line's text sits at r in the reflowed text (less a removed line-end hyphen). When a
+            // printed line was split into pieces the offsets don't line up, so highlight it whole.
+            if let line = lines.first(where: { $0.id == id }),
+               abs((line.text as NSString).length - r.length) <= 1 {
+                let lo = overlap.location - r.location
+                let span = line.span(ofCharacters: lo, lo + overlap.length)
+                spans[id] = span.start...max(span.start, span.end)
+            } else {
+                spans[id] = 0...1
+            }
+        }
+        selectedSpans = spans
+        selectedLineIDs = Set(spans.keys)
     }
 
     // MARK: Swipe to highlight
@@ -177,7 +196,7 @@ final class AppState {
         guard let a = SwipeSelection.spot(at: start, in: pageLines) else { return }
         // Between lines (or past the text) keep the last line the pointer was on.
         if let b = SwipeSelection.spot(at: current, in: pageLines) { swipeEnd = b }
-        guard let b = swipeEnd, let range = SwipeSelection.range(from: a, to: b, in: result) else { return }
+        guard let b = swipeEnd, let range = SwipeSelection.range(from: a, to: b, in: result, lines: pageLines) else { return }
         guard range != requestedSelection else { return }
         requestedSelection = range
         selectionRequestVersion += 1
@@ -190,6 +209,7 @@ final class AppState {
     func textEdited() {
         textWasEdited = true
         selectedLineIDs = []
+        selectedSpans = [:]
     }
 
     // MARK: Highlights

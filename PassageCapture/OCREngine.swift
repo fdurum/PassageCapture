@@ -64,10 +64,46 @@ enum OCREngine {
                               width: box.width * width,
                               height: box.height * height)
             let quad = lineQuad(observation, best, rect: rect, imageSize: CGSize(width: width, height: height))
-            lines.append((OCRLine(id: index, text: best.string, rect: rect, confidence: best.confidence, quad: quad),
+            let words = wordPositions(best, quad: quad, rect: rect, imageSize: imageSize)
+            lines.append((OCRLine(id: index, text: best.string, rect: rect, confidence: best.confidence, quad: quad,
+                                  words: words),
                           observation, best))
         }
         return lines
+    }
+
+    /// Where each word of the line sits along it, as fractions of the line's length, from Vision's word
+    /// boxes. Empty if Vision only gives whole-line boxes (positions are then estimated from characters).
+    static func wordPositions(_ text: VNRecognizedText, quad: OCRLine.Quad?, rect: CGRect,
+                              imageSize: CGSize) -> [OCRLine.Word] {
+        func px(_ p: CGPoint) -> CGPoint { CGPoint(x: p.x * imageSize.width, y: (1 - p.y) * imageSize.height) }
+        let q = quad ?? OCRLine.Quad(topLeft: CGPoint(x: rect.minX, y: rect.minY), topRight: CGPoint(x: rect.maxX, y: rect.minY),
+                                     bottomRight: CGPoint(x: rect.maxX, y: rect.maxY), bottomLeft: CGPoint(x: rect.minX, y: rect.maxY))
+        let left = CGPoint(x: (q.topLeft.x + q.bottomLeft.x) / 2, y: (q.topLeft.y + q.bottomLeft.y) / 2)
+        let right = CGPoint(x: (q.topRight.x + q.bottomRight.x) / 2, y: (q.topRight.y + q.bottomRight.y) / 2)
+        let dx = right.x - left.x, dy = right.y - left.y
+        let lengthSquared = dx * dx + dy * dy
+        guard lengthSquared > 1 else { return [] }
+
+        let string = text.string
+        var ranges: [Range<String.Index>] = []
+        string.enumerateSubstrings(in: string.startIndex..<string.endIndex, options: .byWords) { _, range, _, _ in
+            ranges.append(range)
+        }
+        var words: [OCRLine.Word] = []
+        for range in ranges {
+            guard let box = try? text.boundingBox(for: range) else { continue }
+            let ts = [box.topLeft, box.topRight, box.bottomRight, box.bottomLeft].map { corner -> CGFloat in
+                let p = px(corner)
+                return ((p.x - left.x) * dx + (p.y - left.y) * dy) / lengthSquared
+            }
+            let start = max(0, ts.min()!), end = min(1, ts.max()!)
+            // Some Vision versions return the whole line's box for every word; that says nothing.
+            if ranges.count > 1 && end - start > 0.8 { return [] }
+            let ns = NSRange(range, in: string)
+            words.append(OCRLine.Word(location: ns.location, length: ns.length, start: start, end: end))
+        }
+        return words
     }
 
     static func size(of image: CGImage) -> CGSize { CGSize(width: image.width, height: image.height) }
