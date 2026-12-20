@@ -19,6 +19,14 @@ final class AppState {
     var isRecognizing = false
     var recognitionProgress = 0.0
     var lastRecognitionSeconds: Double?
+    /// How long straightening the page took (fitting, resampling and the second Vision pass), or nil if
+    /// the page was flat enough to read as it was.
+    var lastFlattenSeconds: Double?
+    /// The straightened page Vision read on its second pass, if there was one.
+    var flattenedImage: CGImage?
+    var showFlattened = false
+    /// Straighten curved or skewed pages before reading them.
+    var flattenPages = true { didSet { if oldValue != flattenPages { rerun() } } }
     var errorMessage: String?
     var useLanguageCorrection = true { didSet { if oldValue != useLanguageCorrection { rerun() } } }
 
@@ -83,15 +91,22 @@ final class AppState {
         isRecognizing = true
         recognitionProgress = 0
         lastRecognitionSeconds = nil
+        lastFlattenSeconds = nil
+        flattenedImage = nil
         let correction = useLanguageCorrection
+        let flatten = flattenPages
         Task {
-            let started = Date()
             do {
-                let found = try await OCREngine.recognize(image, languageCorrection: correction) { fraction in
+                let page = try await OCREngine.recognizePage(image, languageCorrection: correction, flatten: flatten) { fraction in
                     Task { @MainActor in self.recognitionProgress = fraction }
                 }
-                self.lastRecognitionSeconds = Date().timeIntervalSince(started)
-                print("Vision: \(found.count) lines in \(String(format: "%.2f", self.lastRecognitionSeconds ?? 0)) s, image \(image.width)×\(image.height)")
+                let found = page.lines
+                let t = page.timing
+                self.lastRecognitionSeconds = t.total
+                self.flattenedImage = page.flattenedImage
+                self.lastFlattenSeconds = page.flattenedImage == nil ? nil : t.dewarp + t.secondPass
+                print(String(format: "Vision: %d lines in %.2f s (first pass %.2f s, dewarp %.3f s, second pass %.2f s), image %d×%d",
+                             found.count, t.total, t.firstPass, t.dewarp, t.secondPass, image.width, image.height))
                 self.lines = found
                 self.columns = Reflow.columns(from: found)
                 self.selectedColumnIndex = Reflow.mainColumnIndex(self.columns)

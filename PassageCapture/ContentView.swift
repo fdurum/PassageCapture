@@ -31,6 +31,11 @@ struct ContentView: View {
                     .help("Show Vision's line boxes on the photo")
                 Toggle(isOn: $state.useLanguageCorrection) { Label("Language Correction", systemImage: "character.book.closed") }
                     .help("Let Vision fix likely misreadings using a language model (re-runs recognition)")
+                Toggle(isOn: $state.flattenPages) { Label("Straighten Pages", systemImage: "book.pages") }
+                    .help("Straighten curved or skewed pages using the text lines, then read them again (re-runs recognition)")
+                Toggle(isOn: $state.showFlattened) { Label("Show Straightened Page", systemImage: "eye") }
+                    .help("Show the straightened page that was read, instead of the photo")
+                    .disabled(state.flattenedImage == nil)
                 Toggle(isOn: $state.showHighlights) { Label("Highlights", systemImage: "highlighter") }
                     .help("Show saved highlights")
             }
@@ -146,6 +151,7 @@ struct ContentView: View {
         guard state.image != nil, !state.isRecognizing else { return "" }
         var parts = ["\(state.result.lineIDsInOrder.count) lines on this page"]
         if let secs = state.lastRecognitionSeconds { parts.append(String(format: "read in %.1f s", secs)) }
+        if let secs = state.lastFlattenSeconds { parts.append(String(format: "page straightened (+%.1f s)", secs)) }
         if !state.result.lowConfidenceRanges.isEmpty { parts.append("\(state.result.lowConfidenceRanges.count) uncertain") }
         if !state.result.hyphenJoinRanges.isEmpty { parts.append("\(state.result.hyphenJoinRanges.count) hyphen joins") }
         if state.columns.count > 1 { parts.append("click a grey box to switch page") }

@@ -24,30 +24,9 @@ enum OCREngine {
                           progress: (@Sendable (Double) -> Void)? = nil) async throws -> [OCRLine] {
         try await withCheckedThrowingContinuation { continuation in
             DispatchQueue.global(qos: .userInitiated).async {
-                let request = VNRecognizeTextRequest()
-                request.recognitionLevel = .accurate
-                request.usesLanguageCorrection = languageCorrection
-                // Naming the language is faster than automatic detection. Add others here if you read in them.
-                request.recognitionLanguages = ["en-US"]
-                request.automaticallyDetectsLanguage = false
-                request.progressHandler = { _, fraction, _ in progress?(fraction) }
-
-                let handler = VNImageRequestHandler(cgImage: image, orientation: .up, options: [:])
                 do {
-                    try handler.perform([request])
-                    let width = CGFloat(image.width), height = CGFloat(image.height)
-                    var lines: [OCRLine] = []
-                    for (index, observation) in (request.results ?? []).enumerated() {
-                        guard let best = observation.topCandidates(1).first else { continue }
-                        let box = observation.boundingBox   // normalised, origin bottom-left
-                        let rect = CGRect(x: box.minX * width,
-                                          y: (1 - box.maxY) * height,
-                                          width: box.width * width,
-                                          height: box.height * height)
-                        let quad = lineQuad(observation, best, rect: rect, imageSize: CGSize(width: width, height: height))
-                        lines.append(OCRLine(id: index, text: best.string, rect: rect, confidence: best.confidence, quad: quad))
-                    }
-                    continuation.resume(returning: lines)
+                    let observations = try observe(image, languageCorrection: languageCorrection, progress: progress)
+                    continuation.resume(returning: lines(from: observations, imageSize: size(of: image)).map { $0.line })
                 } catch {
                     continuation.resume(throwing: error)
                 }
@@ -55,11 +34,48 @@ enum OCREngine {
         }
     }
 
+    /// Runs Vision once, synchronously. Call from a background queue.
+    static func observe(_ image: CGImage, languageCorrection: Bool,
+                        progress: (@Sendable (Double) -> Void)?) throws -> [VNRecognizedTextObservation] {
+        let request = VNRecognizeTextRequest()
+        request.recognitionLevel = .accurate
+        request.usesLanguageCorrection = languageCorrection
+        // Naming the language is faster than automatic detection. Add others here if you read in them.
+        request.recognitionLanguages = ["en-US"]
+        request.automaticallyDetectsLanguage = false
+        request.progressHandler = { _, fraction, _ in progress?(fraction) }
+        let handler = VNImageRequestHandler(cgImage: image, orientation: .up, options: [:])
+        try handler.perform([request])
+        return request.results ?? []
+    }
+
+    /// Converts Vision's observations into `OCRLine`s in pixel coordinates (origin top-left).
+    /// Each line comes with the observation and candidate it was read from, for further measuring.
+    static func lines(from observations: [VNRecognizedTextObservation], imageSize: CGSize)
+        -> [(line: OCRLine, observation: VNRecognizedTextObservation, text: VNRecognizedText)] {
+        let width = imageSize.width, height = imageSize.height
+        var lines: [(line: OCRLine, observation: VNRecognizedTextObservation, text: VNRecognizedText)] = []
+        for (index, observation) in observations.enumerated() {
+            guard let best = observation.topCandidates(1).first else { continue }
+            let box = observation.boundingBox   // normalised, origin bottom-left
+            let rect = CGRect(x: box.minX * width,
+                              y: (1 - box.maxY) * height,
+                              width: box.width * width,
+                              height: box.height * height)
+            let quad = lineQuad(observation, best, rect: rect, imageSize: CGSize(width: width, height: height))
+            lines.append((OCRLine(id: index, text: best.string, rect: rect, confidence: best.confidence, quad: quad),
+                          observation, best))
+        }
+        return lines
+    }
+
+    static func size(of image: CGImage) -> CGSize { CGSize(width: image.width, height: image.height) }
+
     /// The line's tilted outline in pixels (origin top-left), so Reflow can measure along the page
     /// rather than the photo. Uses Vision's own corners when they are tilted. If they come back as an
     /// upright box, the slant is worked out from the first and last words instead: each word's box is
     /// short, so its centre sits on the line even when the whole line's box is much taller than the text.
-    private static func lineQuad(_ observation: VNRecognizedTextObservation, _ text: VNRecognizedText,
+    static func lineQuad(_ observation: VNRecognizedTextObservation, _ text: VNRecognizedText,
                                  rect: CGRect, imageSize: CGSize) -> OCRLine.Quad? {
         func px(_ p: CGPoint) -> CGPoint { CGPoint(x: p.x * imageSize.width, y: (1 - p.y) * imageSize.height) }
 

@@ -23,12 +23,21 @@ struct PageImageView: View {
                         .resizable()
                         .frame(width: drawn.width, height: drawn.height)
 
-                    if showBoxes {
+                    if state.showFlattened, let flat = state.flattenedImage {
+                        // The page as Vision read it on the second pass. Line boxes belong to the photo,
+                        // so they're hidden here.
+                        Image(decorative: flat, scale: 1)
+                            .resizable()
+                            .scaledToFit()
+                            .frame(width: drawn.width, height: drawn.height)
+                            .background(Color(nsColor: .windowBackgroundColor))
+                    } else if showBoxes {
                         ForEach(state.lines) { line in
                             let r = line.rect
                             let frame = CGRect(x: r.minX * scale, y: r.minY * scale,
                                                width: r.width * scale, height: r.height * scale)
-                            box(selected: state.selectedLineIDs.contains(line.id),
+                            box(LineOutline(line: line, scale: scale),
+                                selected: state.selectedLineIDs.contains(line.id),
                                 inColumn: inColumn.contains(line.id),
                                 lowConfidence: lowConfidence.contains(line.id))
                                 .frame(width: max(frame.width, 2), height: max(frame.height, 2))
@@ -45,12 +54,34 @@ struct PageImageView: View {
     }
 
     @ViewBuilder
-    private func box(selected: Bool, inColumn: Bool, lowConfidence: Bool) -> some View {
-        let shape = RoundedRectangle(cornerRadius: 2)
+    private func box(_ shape: LineOutline, selected: Bool, inColumn: Bool, lowConfidence: Bool) -> some View {
         let stroke: Color = !inColumn ? .gray.opacity(0.6) : (lowConfidence ? .orange : .blue.opacity(0.7))
         shape
             .fill(selected ? Color.yellow.opacity(0.4) : Color.clear)
             .overlay(shape.stroke(stroke, style: StrokeStyle(lineWidth: 1, dash: inColumn ? [] : [3, 3])))
             .contentShape(shape)
+    }
+}
+
+/// A line's outline on the photo: its tilted corners when known, otherwise its upright box.
+/// Drawing the tilted outline keeps neighbouring lines on a skewed page from overlapping.
+/// Drawn in a frame the size of the line's upright box, so the path is relative to that box.
+struct LineOutline: Shape {
+    var line: OCRLine
+    var scale: CGFloat
+
+    func path(in _: CGRect) -> Path {
+        var path = Path()
+        let r = line.rect
+        if let q = line.quad {
+            path.addLines([q.topLeft, q.topRight, q.bottomRight, q.bottomLeft].map {
+                CGPoint(x: ($0.x - r.minX) * scale, y: ($0.y - r.minY) * scale)
+            })
+            path.closeSubpath()
+        } else {
+            path.addRoundedRect(in: CGRect(x: 0, y: 0, width: max(r.width * scale, 2), height: max(r.height * scale, 2)),
+                                cornerSize: CGSize(width: 2, height: 2))
+        }
+        return path
     }
 }
