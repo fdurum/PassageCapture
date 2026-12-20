@@ -44,7 +44,8 @@ enum OCREngine {
                                           y: (1 - box.maxY) * height,
                                           width: box.width * width,
                                           height: box.height * height)
-                        lines.append(OCRLine(id: index, text: best.string, rect: rect, confidence: best.confidence))
+                        let quad = lineQuad(observation, best, rect: rect, imageSize: CGSize(width: width, height: height))
+                        lines.append(OCRLine(id: index, text: best.string, rect: rect, confidence: best.confidence, quad: quad))
                     }
                     continuation.resume(returning: lines)
                 } catch {
@@ -52,5 +53,46 @@ enum OCREngine {
                 }
             }
         }
+    }
+
+    /// The line's tilted outline in pixels (origin top-left), so Reflow can measure along the page
+    /// rather than the photo. Uses Vision's own corners when they are tilted. If they come back as an
+    /// upright box, the slant is worked out from the first and last words instead: each word's box is
+    /// short, so its centre sits on the line even when the whole line's box is much taller than the text.
+    private static func lineQuad(_ observation: VNRecognizedTextObservation, _ text: VNRecognizedText,
+                                 rect: CGRect, imageSize: CGSize) -> OCRLine.Quad? {
+        func px(_ p: CGPoint) -> CGPoint { CGPoint(x: p.x * imageSize.width, y: (1 - p.y) * imageSize.height) }
+
+        let tl = px(observation.topLeft), tr = px(observation.topRight)
+        let br = px(observation.bottomRight), bl = px(observation.bottomLeft)
+        if abs(tr.y - tl.y) > 0.5 || abs(br.y - bl.y) > 0.5 {
+            return OCRLine.Quad(topLeft: tl, topRight: tr, bottomRight: br, bottomLeft: bl)
+        }
+
+        let string = text.string
+        var words: [Range<String.Index>] = []
+        string.enumerateSubstrings(in: string.startIndex..<string.endIndex, options: .byWords) { _, range, _, _ in
+            words.append(range)
+        }
+        guard let firstRange = words.first, let lastRange = words.last, words.count >= 2,
+              let first = try? text.boundingBox(for: firstRange)?.boundingBox,
+              let last = try? text.boundingBox(for: lastRange)?.boundingBox else { return nil }
+
+        func pixelRect(_ b: CGRect) -> CGRect {
+            CGRect(x: b.minX * imageSize.width, y: (1 - b.maxY) * imageSize.height,
+                   width: b.width * imageSize.width, height: b.height * imageSize.height)
+        }
+        let a = pixelRect(first), b = pixelRect(last)
+        guard b.midX - a.midX > 1 else { return nil }
+        let slope = (b.midY - a.midY) / (b.midX - a.midX)
+        // A word's upright box is taller than its text by about width × slope.
+        let textHeight = max(0.3 * min(a.height, b.height),
+                             min(a.height - a.width * abs(slope), b.height - b.width * abs(slope)))
+        func centre(_ x: CGFloat) -> CGFloat { a.midY + slope * (x - a.midX) }
+        let half = textHeight / 2
+        return OCRLine.Quad(topLeft: CGPoint(x: rect.minX, y: centre(rect.minX) - half),
+                            topRight: CGPoint(x: rect.maxX, y: centre(rect.maxX) - half),
+                            bottomRight: CGPoint(x: rect.maxX, y: centre(rect.maxX) + half),
+                            bottomLeft: CGPoint(x: rect.minX, y: centre(rect.minX) + half))
     }
 }

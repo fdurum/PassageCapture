@@ -37,16 +37,23 @@ The **Raw lines** tab shows exactly what Vision returned, with a confidence scor
 ## How the reflow works (`Reflow.swift`)
 
 - **Pages:** lines are grouped into columns by horizontal overlap. The column with the most text is chosen by default.
-- **Rows:** pieces of text that sit side by side on the same line are merged.
+- **Line slant:** `OCREngine` keeps each line's four corners (`OCRLine.quad`) as well as its upright box. On a tilted or curved page the upright box is much taller than the text, so Reflow measures everything along each line's own slant instead: the true text height, the spacing between lines and where each line starts and ends. This works on any part of a page, because it doesn't need to find the page's outline.
+- **Rows:** lines are put in reading order by comparing neighbours along their slant, and pieces of text that sit side by side on the same line are merged.
 - **Paragraph breaks** are inferred from:
-  - extra vertical space,
+  - extra space between lines, compared with the page's usual line spacing,
   - a change in font size,
-  - a first-line indent compared with the neighbouring lines (this copes with curved pages better than a fixed left margin),
-  - a short line ending a sentence,
-  - centered headings.
-- **Hyphens:** a line ending in `-` followed by a lowercase letter is joined, and the join is flagged for checking.
+  - a first-line indent compared with the neighbouring lines (this copes with a drifting left edge),
+  - a short line ending a sentence, compared with the right margin of nearby lines,
+  - centered headings,
+  - line ends cut off by the edge of the photo, which are kept as separate pieces rather than glued onto the line before.
+- **Hyphens:** a line ending in `-` followed by a lowercase letter is joined, and the join is flagged for checking. If the same page prints the word with a hyphen mid-line (for example "cross-roads"), the hyphen is kept.
+- **Suspect characters:** a stray accented letter in front of a capital (for example "ạThe", usually a misread quote mark) is flagged like a low-confidence line.
 
-All thresholds are expressed in multiples of the typical line height, so they work at any photo resolution.
+All thresholds are expressed in multiples of the local text height, so they work at any photo resolution and with perspective.
+
+## Tests
+
+The reflow logic has unit tests in `Tests/ReflowTests`, run with `swift test` from the repository folder (or open `Package.swift` in Xcode and press ⌘U). `Tests/ReflowTests/Fixtures` holds recorded pages as JSON: each line's text, confidence, upright box and corners.
 
 ## Notes
 
